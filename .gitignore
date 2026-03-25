@@ -1,2 +1,8 @@
 node_modules/
 dist/
+
+# Ignore all hidden folders by default
+.*/
+
+# Don't ignore the claude folder.
+!.claude/
