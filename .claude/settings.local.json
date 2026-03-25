@@ -2,7 +2,15 @@
   "permissions": {
     "allow": [
       "Bash(npm install:*)",
-      "Bash(brew install:*)"
+      "Bash(brew install:*)",
+      "Bash(npx tsc:*)",
+      "Skill(playwright-cli)",
+      "Skill(playwright-cli:*)",
+      "Bash(playwright-cli open:*)",
+      "Bash(playwright-cli click:*)",
+      "Bash(playwright-cli eval:*)",
+      "Bash(playwright-cli snapshot:*)",
+      "Bash(playwright-cli close:*)"
     ]
   }
 }
