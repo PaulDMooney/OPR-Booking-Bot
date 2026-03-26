@@ -2,49 +2,59 @@ import type { Page } from "playwright";
 import type { BookingResult } from "./types.js";
 
 /**
- * Attempt to reserve a specific site on a results page.
- * Each call operates on its own tab (Page) and targets one site.
+ * Phase 1: Navigate to the results page, find the site on the map, and click it.
+ * Leaves the page ready with the site details panel open.
  */
-export async function attemptBooking(
+export async function loadAndSelectSite(
   page: Page,
   campgroundName: string,
   campgroundUrl: string,
+  siteNumber: string
+): Promise<void> {
+  const label = `[${campgroundName} / Site ${siteNumber}]`;
+
+  console.log(`${label} Navigating to results page...`);
+  const url = new URL(campgroundUrl);
+  url.searchParams.delete("transactionLocationId");
+  await page.goto(url.toString(), { waitUntil: "domcontentloaded" });
+
+  console.log(`${label} Looking for site ${siteNumber}...`);
+
+  const siteSelector = `svg[data-resource="${siteNumber}"]`;
+  const siteElement = page.locator(siteSelector).first();
+
+  await siteElement.waitFor({ timeout: 15000 });
+  await siteElement.click();
+  console.log(`${label} Clicked on site ${siteNumber}`);
+
+  // Dismiss the cookie consent dialog if present
+  const consentButton = page.locator("#consentButton");
+  if (await consentButton.isVisible({ timeout: 1000 }).catch(() => false)) {
+    await consentButton.click();
+    console.log(`${label} Dismissed cookie consent dialog`);
+  }
+
+  // Wait for the Reserve button to appear so the panel is ready
+  const reserveButton = page.locator("button#addToStay");
+  await reserveButton.waitFor({ timeout: 60000 });
+  console.log(`${label} Site selected, Reserve button visible -- ready`);
+}
+
+/**
+ * Phase 2: Click the Reserve button and handle the result.
+ */
+export async function clickReserve(
+  page: Page,
+  campgroundName: string,
   siteNumber: string
 ): Promise<BookingResult> {
   const label = `[${campgroundName} / Site ${siteNumber}]`;
 
   try {
     await new Promise((r) => setTimeout(r, Math.random() * 500));
-    console.log(`${label} Navigating to results page...`);
-    const url = new URL(campgroundUrl);
-    url.searchParams.delete("transactionLocationId");
-    await page.goto(url.toString(), { waitUntil: "domcontentloaded" });
 
-    console.log(`${label} Looking for site ${siteNumber}...`);
-
-    // Each site on the Leaflet map has an SVG marker with a data-resource
-    // attribute matching the human-readable site number. The clickable
-    // Leaflet marker is the parent div.
-    const siteSelector = `svg[data-resource="${siteNumber}"]`;
-    const siteElement = page.locator(siteSelector).first();
-
-    await siteElement.waitFor({ timeout: 15000 });
-    await siteElement.click();
-    console.log(`${label} Clicked on site ${siteNumber}`);
-
-    // Dismiss the cookie consent dialog if present
-    const consentButton = page.locator("#consentButton");
-    if (await consentButton.isVisible({ timeout: 1000 }).catch(() => false)) {
-      await consentButton.click();
-      console.log(`${label} Dismissed cookie consent dialog`);
-    }
-
-    await new Promise((r) => setTimeout(r, Math.random() * 500));
-
-    // The site details panel has a "Reserve" button with id="addToStay"
     const reserveButton = page.locator("button#addToStay");
-
-    await reserveButton.waitFor({ timeout: 60000 });
+    await reserveButton.waitFor({ timeout: 5000 });
     await reserveButton.click();
     console.log(`${label} Clicked Reserve button`);
 

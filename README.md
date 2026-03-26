@@ -21,7 +21,8 @@ All configuration lives in the JSON file:
 
 ```json
 {
-  "at": "7:00",
+  "loadAt": "6:58",
+  "reserveAt": "7:00",
   "runImmediately": false,
   "slowMo": 0,
   "campgrounds": [
@@ -41,7 +42,8 @@ All configuration lives in the JSON file:
 
 | Field | Description |
 |---|---|
-| `at` | Optional. Target time to start booking. Time-only (`"7:00"`) waits for the next occurrence in ET. Datetime (`"2026-06-12T07:00"`) targets that exact moment in ET. Default `"7:00"`. |
+| `loadAt` | Optional. Time to load pages and click on sites. Time-only (`"6:58"`) or datetime (`"2026-06-12T06:58"`) in ET. Default `"6:58"`. |
+| `reserveAt` | Optional. Time to click the Reserve button. Time-only (`"7:00"`) or datetime (`"2026-06-12T07:00"`) in ET. Default `"7:00"`. |
 | `runImmediately` | Optional. Skip waiting and book right away. Useful for testing. Default `false`. |
 | `slowMo` | Optional. Playwright slow motion delay in ms. Default `0` (max speed). |
 | `campgrounds[].name` | A label for the campground (used in log output). |
@@ -52,7 +54,7 @@ All configuration lives in the JSON file:
 
 1. Reads your config file and launches a visible Chromium browser.
 2. Opens one tab per preferred site (across all campgrounds).
-3. Waits until the target time (default 7:00 AM ET).
-4. All tabs simultaneously navigate to their search results URL and attempt to add their assigned site to the cart.
+3. Waits until `loadAt` (default 6:58 AM ET), then all tabs navigate to their results page and select their assigned site.
+4. Waits until `reserveAt` (default 7:00 AM ET), then all tabs click the Reserve button simultaneously.
 5. Prints a summary of successes and failures.
 6. Leaves the browser open so you can log in and complete checkout manually.

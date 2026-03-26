@@ -2,7 +2,7 @@ import type { Page } from "playwright";
 import { chromium } from "playwright";
 import { loadConfig } from "./config.js";
 import { parseTargetTime, waitUntilTargetTime } from "./timing.js";
-import { attemptBooking } from "./booking.js";
+import { loadAndSelectSite, clickReserve } from "./booking.js";
 import type { BookingResult } from "./types.js";
 
 async function main() {
@@ -14,7 +14,8 @@ async function main() {
 
   console.log("OPR Booking Bot starting...");
   const config = await loadConfig(configPath);
-  const targetTime = parseTargetTime(config.at);
+  const loadTime = parseTargetTime(config.loadAt, "6:58");
+  const reserveTime = parseTargetTime(config.reserveAt, "7:00");
 
   const totalSites = config.campgrounds.reduce(
     (sum, cg) => sum + cg.preferredSites.length,
@@ -23,6 +24,8 @@ async function main() {
   console.log(
     `Loaded ${config.campgrounds.length} campground(s), ${totalSites} total site(s) to attempt`
   );
+  console.log(`Phase 1 (load & select): ${loadTime.toISOString()}`);
+  console.log(`Phase 2 (reserve):       ${reserveTime.toISOString()}`);
 
   console.log("Launching browser...");
   const browser = await chromium.launch({
@@ -53,13 +56,43 @@ async function main() {
 
   console.log(`Opened ${tasks.length} tab(s)`);
 
-  // Wait for target time
-  await waitUntilTargetTime(targetTime, config.runImmediately ?? false);
+  const runImmediately = config.runImmediately ?? false;
 
-  // Launch all booking attempts in parallel
-  console.log("Attempting all bookings in parallel...");
+  // Phase 1: Wait for load time, then navigate and select sites
+  console.log("\n--- Phase 1: Load pages & select sites ---");
+  await waitUntilTargetTime(loadTime, runImmediately);
+
+  console.log("Loading all pages and selecting sites in parallel...");
+  const loadResults = await Promise.allSettled(
+    tasks.map((t) => loadAndSelectSite(t.page, t.campgroundName, t.url, t.site))
+  );
+
+  // Report any failures from phase 1
+  for (let i = 0; i < loadResults.length; i++) {
+    const r = loadResults[i];
+    if (r.status === "rejected") {
+      const t = tasks[i];
+      console.log(`  [FAIL] ${t.campgroundName} / Site ${t.site} -- ${r.reason}`);
+    }
+  }
+
+  // Phase 2: Wait for reserve time, then click Reserve on all tabs
+  // When runImmediately is set, wait the delta between loadAt and reserveAt
+  // so the two-phase timing can still be tested.
+  console.log("\n--- Phase 2: Click Reserve ---");
+  if (runImmediately) {
+    const deltaMs = reserveTime.getTime() - loadTime.getTime();
+    if (deltaMs > 0) {
+      console.log(`runImmediately: waiting ${deltaMs}ms (loadAt→reserveAt delta)`);
+      await new Promise((resolve) => setTimeout(resolve, deltaMs));
+    }
+  } else {
+    await waitUntilTargetTime(reserveTime, false);
+  }
+
+  console.log("Clicking Reserve on all tabs in parallel...");
   const results = await Promise.allSettled(
-    tasks.map((t) => attemptBooking(t.page, t.campgroundName, t.url, t.site))
+    tasks.map((t) => clickReserve(t.page, t.campgroundName, t.site))
   );
 
   // Print summary

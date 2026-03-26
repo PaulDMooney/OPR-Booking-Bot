@@ -67,10 +67,9 @@ function getNextTimeET(hour: number, minute: number): Date {
  *   - Full datetime: "2026-06-12T07:00" (interpreted as ET)
  * Returns the target as a UTC Date.
  */
-export function parseTargetTime(atArg: string | undefined): Date {
+export function parseTargetTime(atArg: string | undefined, defaultTime: string = "7:00"): Date {
   if (!atArg) {
-    // Default: next 7:00 AM ET
-    return getNextTimeET(7, 0);
+    atArg = defaultTime;
   }
 
   // Check if it's a time-only format (H:MM or HH:MM)
