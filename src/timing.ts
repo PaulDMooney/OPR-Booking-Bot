@@ -39,6 +39,7 @@ function nowInET() {
     day: parseInt(get("day")),
     hour: parseInt(get("hour")),
     minute: parseInt(get("minute")),
+    second: parseInt(get("second")),
   };
 }
 
@@ -46,18 +47,17 @@ function nowInET() {
  * Parse a time-only string like "7:00" or "19:30" and return the next
  * occurrence of that time in ET as a UTC Date.
  */
-function getNextTimeET(hour: number, minute: number): Date {
+function getNextTimeET(hour: number, minute: number, second: number = 0): Date {
   const et = nowInET();
 
   let targetDay = et.day;
-  if (
-    et.hour > hour ||
-    (et.hour === hour && et.minute >= minute)
-  ) {
+  const nowTotal = et.hour * 3600 + et.minute * 60 + et.second;
+  const targetTotal = hour * 3600 + minute * 60 + second;
+  if (nowTotal >= targetTotal) {
     targetDay += 1;
   }
 
-  const dateStr = `${et.year}-${String(et.month).padStart(2, "0")}-${String(targetDay).padStart(2, "0")}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00`;
+  const dateStr = `${et.year}-${String(et.month).padStart(2, "0")}-${String(targetDay).padStart(2, "0")}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:${String(second).padStart(2, "0")}`;
   return etToUtc(dateStr);
 }
 
@@ -72,21 +72,22 @@ export function parseTargetTime(atArg: string | undefined, defaultTime: string =
     atArg = defaultTime;
   }
 
-  // Check if it's a time-only format (H:MM or HH:MM)
-  const timeOnly = /^(\d{1,2}):(\d{2})$/.exec(atArg);
+  // Check if it's a time-only format (H:MM, HH:MM, H:MM:SS, or HH:MM:SS)
+  const timeOnly = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(atArg);
   if (timeOnly) {
     const hour = parseInt(timeOnly[1]);
     const minute = parseInt(timeOnly[2]);
-    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+    const second = timeOnly[3] ? parseInt(timeOnly[3]) : 0;
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) {
       throw new Error(`Invalid time: ${atArg}`);
     }
-    return getNextTimeET(hour, minute);
+    return getNextTimeET(hour, minute, second);
   }
 
   // Otherwise treat as a full datetime in ET (e.g. "2026-06-12T07:00")
   const parsed = new Date(atArg);
   if (isNaN(parsed.getTime())) {
-    throw new Error(`Invalid datetime: ${atArg}. Use "HH:MM" or "YYYY-MM-DDTHH:MM"`);
+    throw new Error(`Invalid datetime: ${atArg}. Use "HH:MM", "HH:MM:SS", or "YYYY-MM-DDTHH:MM"`);
   }
   return etToUtc(atArg);
 }
