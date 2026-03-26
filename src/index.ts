@@ -76,8 +76,9 @@ async function main() {
   if (runImmediately) {
     const deltaMs = reserveTime.getTime() - loadTime.getTime();
     if (deltaMs > 0) {
+      const countdownTarget = new Date(Date.now() + deltaMs);
       console.log(`runImmediately: waiting ${deltaMs}ms (loadAt→reserveAt delta)`);
-      await new Promise((resolve) => setTimeout(resolve, deltaMs));
+      await waitUntilTargetTime(countdownTarget, false);
     }
   } else {
     await waitUntilTargetTime(reserveTime, false);

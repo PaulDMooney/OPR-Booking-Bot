@@ -1,3 +1,5 @@
+import logUpdate from "log-update";
+
 /**
  * Compute the ET offset (ms) by comparing UTC and America/Toronto representations
  * of the same instant.
@@ -109,17 +111,21 @@ export async function waitUntilTargetTime(
     return;
   }
 
-  const minutesUntil = Math.round(msUntil / 60000);
-  console.log(`Waiting until ${target.toISOString()} (${minutesUntil} min from now)`);
+  console.log(`Waiting until ${target.toISOString()}`);
 
-  // Sleep until 5 seconds before
-  const sleepMs = msUntil - 5000;
-  if (sleepMs > 0) {
-    await new Promise((resolve) => setTimeout(resolve, sleepMs));
+  // Countdown by seconds, overwriting the same line, until 5s remain
+  while (target.getTime() - Date.now() > 5000) {
+    const remaining = Math.ceil((target.getTime() - Date.now()) / 1000);
+    const h = String(Math.floor(remaining / 3600)).padStart(2, "0");
+    const m = String(Math.floor((remaining % 3600) / 60)).padStart(2, "0");
+    const s = String(remaining % 60).padStart(2, "0");
+    logUpdate(`  T-minus ${h}:${m}:${s}`);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
   }
 
   // Tight-poll for the remaining time
-  console.log("Almost time... tight-polling");
+  logUpdate.done();
+  console.log("  Almost time... tight-polling");
   while (Date.now() < target.getTime()) {
     // Busy wait -- sub-millisecond precision
   }
