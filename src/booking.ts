@@ -55,8 +55,6 @@ export class SiteBooking {
    */
   async reserve(): Promise<BookingResult> {
     try {
-      await new Promise((r) => setTimeout(r, Math.random() * 500));
-
       const reserveButton = this.page.locator("button#addToStay");
       await reserveButton.waitFor({ timeout: 5000 });
       await reserveButton.click();

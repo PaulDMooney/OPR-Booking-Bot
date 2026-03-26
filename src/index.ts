@@ -34,14 +34,14 @@ async function main() {
     args: (config.devtools ?? false) ? ["--auto-open-devtools-for-tabs"] : [],
   });
 
-  const context = await browser.newContext({
-    viewport: { width: 1280, height: 800 },
-  });
-
-  // Create one SiteBooking per campsite
+  // Create one SiteBooking per campsite, each in its own browser context
+  // so the server assigns each a unique session/cart (avoids session locking)
   const bookings: SiteBooking[] = [];
   for (const cg of config.campgrounds) {
     for (const site of cg.preferredSites) {
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 800 },
+      });
       const page = await context.newPage();
       bookings.push(new SiteBooking(page, cg.name, cg.url, site));
     }
