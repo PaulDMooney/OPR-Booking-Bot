@@ -44,10 +44,16 @@ export class SiteBooking {
       console.log(`${this.label} Dismissed cookie consent dialog`);
     }
 
-    // Wait for the Reserve button to appear so the panel is ready
+    // Wait for the Reserve button if it's available (it may not appear until
+    // reservation time, so don't fail if it's missing — Phase 2 will wait for it)
     const reserveButton = this.page.locator("button#addToStay");
-    await reserveButton.waitFor({ timeout: 60000 });
-    console.log(`${this.label} Site selected, Reserve button visible -- ready`);
+    const reserveVisible = await reserveButton
+      .waitFor({ timeout: 10000 })
+      .then(() => true)
+      .catch(() => false);
+    console.log(
+      `${this.label} Site selected${reserveVisible ? ", Reserve button visible" : ", Reserve button not yet visible"} -- ready`
+    );
   }
 
   /**
@@ -56,17 +62,18 @@ export class SiteBooking {
   async reserve(): Promise<BookingResult> {
     try {
       const reserveButton = this.page.locator("button#addToStay");
-      await reserveButton.waitFor({ timeout: 5000 });
+      await reserveButton.waitFor({ timeout: 60000 });
       await reserveButton.click();
       console.log(`${this.label} Clicked Reserve button`);
 
-      // Check for "Cannot Reserve" dialog or confirm button
+      // After clicking Reserve, either a "Cannot Reserve" dialog or
+      // a Park Alerts acknowledgement dialog (#confirmButton) appears
       const cannotReserve = this.page.locator('h2:text("Cannot Reserve")');
       const confirmButton = this.page.locator("#confirmButton");
 
       const result = await Promise.race([
-        cannotReserve.waitFor({ timeout: 10000 }).then(() => "cannot-reserve" as const),
-        confirmButton.waitFor({ timeout: 10000 }).then(() => "confirm" as const),
+        cannotReserve.waitFor({ timeout: 15000 }).then(() => "cannot-reserve" as const),
+        confirmButton.waitFor({ timeout: 15000 }).then(() => "confirm" as const),
       ]).catch(() => "neither" as const);
 
       if (result === "cannot-reserve") {
@@ -80,8 +87,28 @@ export class SiteBooking {
       }
 
       if (result === "confirm") {
+        // Click the Park Alerts "Acknowledge" button
         await confirmButton.click();
-        console.log(`${this.label} ✅ Successfully confirmed booking!`);
+        console.log(`${this.label} Acknowledged park alerts`);
+
+        // Now on the Review Reservation Details page:
+        // check the acknowledgement checkbox, then click confirm
+        const ackCheckbox = this.page.locator("#acknowledgementCheckboxes input[type='checkbox']");
+        if (await ackCheckbox.first().isVisible({ timeout: 5000 }).catch(() => false)) {
+          const checkboxes = await ackCheckbox.all();
+          for (const cb of checkboxes) {
+            await cb.check();
+          }
+          console.log(`${this.label} Checked acknowledgement checkbox(es)`);
+        }
+
+        const confirmDetails = this.page.locator("#confirmReservationDetails");
+        if (await confirmDetails.isVisible({ timeout: 5000 }).catch(() => false)) {
+          await confirmDetails.click();
+          console.log(`${this.label} ✅ Confirmed reservation details!`);
+        } else {
+          console.log(`${this.label} ✅ Reservation acknowledged, on review page`);
+        }
       } else {
         console.log(`${this.label} ✅ Successfully added to cart!`);
       }
