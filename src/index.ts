@@ -31,7 +31,7 @@ async function main() {
     channel: "chrome",
     headless: false,
     slowMo: config.slowMo ?? 0,
-    args: ["--auto-open-devtools-for-tabs"],
+    args: (config.devtools ?? true) ? ["--auto-open-devtools-for-tabs"] : [],
   });
 
   const context = await browser.newContext({

@@ -13,6 +13,8 @@ export interface BotConfig {
   loadAt?: string;
   /** Time to click the Reserve button. Time-only ("7:00") or datetime ("2026-06-12T07:00") in ET. Default "7:00". */
   reserveAt?: string;
+  /** Open Chrome DevTools automatically in each tab. Default false. */
+  devtools?: boolean;
   campgrounds: CampgroundConfig[];
 }
 
