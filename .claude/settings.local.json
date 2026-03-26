@@ -10,7 +10,8 @@
       "Bash(playwright-cli click:*)",
       "Bash(playwright-cli eval:*)",
       "Bash(playwright-cli snapshot:*)",
-      "Bash(playwright-cli close:*)"
+      "Bash(playwright-cli close:*)",
+      "Bash(npm run:*)"
     ]
   }
 }

@@ -1,8 +1,7 @@
-import type { Page } from "playwright";
 import { chromium } from "playwright";
 import { loadConfig } from "./config.js";
 import { parseTargetTime, waitUntilTargetTime } from "./timing.js";
-import { loadAndSelectSite, clickReserve } from "./booking.js";
+import { SiteBooking } from "./booking.js";
 import type { BookingResult } from "./types.js";
 
 async function main() {
@@ -39,22 +38,16 @@ async function main() {
     viewport: { width: 1280, height: 800 },
   });
 
-  // Open one tab per campsite
-  const tasks: {
-    page: Page;
-    campgroundName: string;
-    url: string;
-    site: string;
-  }[] = [];
-
+  // Create one SiteBooking per campsite
+  const bookings: SiteBooking[] = [];
   for (const cg of config.campgrounds) {
     for (const site of cg.preferredSites) {
       const page = await context.newPage();
-      tasks.push({ page, campgroundName: cg.name, url: cg.url, site });
+      bookings.push(new SiteBooking(page, cg.name, cg.url, site));
     }
   }
 
-  console.log(`Opened ${tasks.length} tab(s)`);
+  console.log(`Opened ${bookings.length} tab(s)`);
 
   const runImmediately = config.runImmediately ?? false;
 
@@ -64,15 +57,15 @@ async function main() {
 
   console.log("Loading all pages and selecting sites in parallel...");
   const loadResults = await Promise.allSettled(
-    tasks.map((t) => loadAndSelectSite(t.page, t.campgroundName, t.url, t.site))
+    bookings.map((b) => b.loadAndSelect())
   );
 
   // Report any failures from phase 1
   for (let i = 0; i < loadResults.length; i++) {
     const r = loadResults[i];
     if (r.status === "rejected") {
-      const t = tasks[i];
-      console.log(`  [FAIL] ${t.campgroundName} / Site ${t.site} -- ${r.reason}`);
+      const b = bookings[i];
+      console.log(`  [FAIL] ${b.campground} / Site ${b.siteNumber} -- ${r.reason}`);
     }
   }
 
@@ -92,7 +85,7 @@ async function main() {
 
   console.log("Clicking Reserve on all tabs in parallel...");
   const results = await Promise.allSettled(
-    tasks.map((t) => clickReserve(t.page, t.campgroundName, t.site))
+    bookings.map((b) => b.reserve())
   );
 
   // Print summary

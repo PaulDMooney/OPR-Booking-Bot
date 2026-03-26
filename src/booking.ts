@@ -1,98 +1,103 @@
 import type { Page } from "playwright";
 import type { BookingResult } from "./types.js";
 
-/**
- * Phase 1: Navigate to the results page, find the site on the map, and click it.
- * Leaves the page ready with the site details panel open.
- */
-export async function loadAndSelectSite(
-  page: Page,
-  campgroundName: string,
-  campgroundUrl: string,
-  siteNumber: string
-): Promise<void> {
-  const label = `[${campgroundName} / Site ${siteNumber}]`;
+export class SiteBooking {
+  readonly campground: string;
+  readonly siteNumber: string;
+  readonly url: string;
+  readonly page: Page;
 
-  console.log(`${label} Navigating to results page...`);
-  const url = new URL(campgroundUrl);
-  url.searchParams.delete("transactionLocationId");
-  await page.goto(url.toString(), { waitUntil: "domcontentloaded" });
-
-  console.log(`${label} Looking for site ${siteNumber}...`);
-
-  const siteSelector = `svg[data-resource="${siteNumber}"]`;
-  const siteElement = page.locator(siteSelector).first();
-
-  await siteElement.waitFor({ timeout: 15000 });
-  await siteElement.click();
-  console.log(`${label} Clicked on site ${siteNumber}`);
-
-  // Dismiss the cookie consent dialog if present
-  const consentButton = page.locator("#consentButton");
-  if (await consentButton.isVisible({ timeout: 1000 }).catch(() => false)) {
-    await consentButton.click();
-    console.log(`${label} Dismissed cookie consent dialog`);
+  constructor(page: Page, campground: string, url: string, siteNumber: string) {
+    this.page = page;
+    this.campground = campground;
+    this.url = url;
+    this.siteNumber = siteNumber;
   }
 
-  // Wait for the Reserve button to appear so the panel is ready
-  const reserveButton = page.locator("button#addToStay");
-  await reserveButton.waitFor({ timeout: 60000 });
-  console.log(`${label} Site selected, Reserve button visible -- ready`);
-}
+  get label(): string {
+    return `[${this.campground} / Site ${this.siteNumber}]`;
+  }
 
-/**
- * Phase 2: Click the Reserve button and handle the result.
- */
-export async function clickReserve(
-  page: Page,
-  campgroundName: string,
-  siteNumber: string
-): Promise<BookingResult> {
-  const label = `[${campgroundName} / Site ${siteNumber}]`;
+  /**
+   * Phase 1: Navigate to the results page, find the site on the map, and click it.
+   * Leaves the page ready with the site details panel open.
+   */
+  async loadAndSelect(): Promise<void> {
+    console.log(`${this.label} Navigating to results page...`);
+    const url = new URL(this.url);
+    url.searchParams.delete("transactionLocationId");
+    await this.page.goto(url.toString(), { waitUntil: "domcontentloaded" });
 
-  try {
-    await new Promise((r) => setTimeout(r, Math.random() * 500));
+    console.log(`${this.label} Looking for site ${this.siteNumber}...`);
 
-    const reserveButton = page.locator("button#addToStay");
-    await reserveButton.waitFor({ timeout: 5000 });
-    await reserveButton.click();
-    console.log(`${label} Clicked Reserve button`);
+    const siteSelector = `svg[data-resource="${this.siteNumber}"]`;
+    const siteElement = this.page.locator(siteSelector).first();
 
-    // Check for "Cannot Reserve" dialog or confirm button
-    const cannotReserve = page.locator('h2:text("Cannot Reserve")');
-    const confirmButton = page.locator("#confirmButton");
+    await siteElement.waitFor({ timeout: 15000 });
+    await siteElement.click();
+    console.log(`${this.label} Clicked on site ${this.siteNumber}`);
 
-    const result = await Promise.race([
-      cannotReserve.waitFor({ timeout: 10000 }).then(() => "cannot-reserve" as const),
-      confirmButton.waitFor({ timeout: 10000 }).then(() => "confirm" as const),
-    ]).catch(() => "neither" as const);
+    // Dismiss the cookie consent dialog if present
+    const consentButton = this.page.locator("#consentButton");
+    if (await consentButton.isVisible({ timeout: 1000 }).catch(() => false)) {
+      await consentButton.click();
+      console.log(`${this.label} Dismissed cookie consent dialog`);
+    }
 
-    if (result === "cannot-reserve") {
-      console.log(`${label} ❌ Cannot Reserve dialog appeared`);
+    // Wait for the Reserve button to appear so the panel is ready
+    const reserveButton = this.page.locator("button#addToStay");
+    await reserveButton.waitFor({ timeout: 60000 });
+    console.log(`${this.label} Site selected, Reserve button visible -- ready`);
+  }
+
+  /**
+   * Phase 2: Click the Reserve button and handle the result.
+   */
+  async reserve(): Promise<BookingResult> {
+    try {
+      await new Promise((r) => setTimeout(r, Math.random() * 500));
+
+      const reserveButton = this.page.locator("button#addToStay");
+      await reserveButton.waitFor({ timeout: 5000 });
+      await reserveButton.click();
+      console.log(`${this.label} Clicked Reserve button`);
+
+      // Check for "Cannot Reserve" dialog or confirm button
+      const cannotReserve = this.page.locator('h2:text("Cannot Reserve")');
+      const confirmButton = this.page.locator("#confirmButton");
+
+      const result = await Promise.race([
+        cannotReserve.waitFor({ timeout: 10000 }).then(() => "cannot-reserve" as const),
+        confirmButton.waitFor({ timeout: 10000 }).then(() => "confirm" as const),
+      ]).catch(() => "neither" as const);
+
+      if (result === "cannot-reserve") {
+        console.log(`${this.label} ❌ Cannot Reserve dialog appeared`);
+        return {
+          campground: this.campground,
+          site: this.siteNumber,
+          success: false,
+          error: "Cannot Reserve",
+        };
+      }
+
+      if (result === "confirm") {
+        await confirmButton.click();
+        console.log(`${this.label} ✅ Successfully confirmed booking!`);
+      } else {
+        console.log(`${this.label} ✅ Successfully added to cart!`);
+      }
+
+      return { campground: this.campground, site: this.siteNumber, success: true };
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      console.log(`${this.label} ❌ Failed: ${errorMsg}`);
       return {
-        campground: campgroundName,
-        site: siteNumber,
+        campground: this.campground,
+        site: this.siteNumber,
         success: false,
-        error: "Cannot Reserve",
+        error: errorMsg,
       };
     }
-
-    if (result === "confirm") {
-      await confirmButton.click();
-      console.log(`${label} ✅ Successfully confirmed booking!`);
-    } else {
-      console.log(`${label} ✅ Successfully added to cart!`);
-    }
-
-    return { campground: campgroundName, site: siteNumber, success: true };
-  } catch (err) {
-    const errorMsg = err instanceof Error ? err.message : String(err);
-    console.log(`${label} ❌ Failed: ${errorMsg}`);
-    return {
-      campground: campgroundName,
-      site: siteNumber,
-      success: false,
-      error: errorMsg,
-    };
   }
 }
